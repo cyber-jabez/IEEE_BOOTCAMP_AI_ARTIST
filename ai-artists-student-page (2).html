@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Artists — How AI Creates Images</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0E0D12;
+    --surface:#171420;
+    --surface-2:#211C30;
+    --card:#2A1F3D;
+    --line: rgba(245,241,234,0.12);
+    --paper:#F5F1EA;
+    --paper-dim: rgba(245,241,234,0.62);
+    --paper-faint: rgba(245,241,234,0.38);
+    --coral:#FF4D8D;
+    --coral-dim: rgba(255,77,141,0.16);
+    --cyan:#4DE8FF;
+    --cyan-dim: rgba(77,232,255,0.14);
+    --gold:#FFC24D;
+    --radius: 18px;
+    --radius-sm: 10px;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    font-size:16px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--coral); color:var(--ink); }
+
+  h1,h2,h3,h4{
+    font-family:'Space Grotesk',sans-serif;
+    margin:0;
+    font-weight:700;
+    letter-spacing:-0.01em;
+  }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+  a{color:inherit;}
+  img,svg{display:block;max-width:100%;}
+  button{font-family:inherit;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; scroll-behavior:auto !important; }
+  }
+
+  .wrap{ max-width:1160px; margin:0 auto; padding:0 28px; }
+  section{ padding:88px 0; position:relative; }
+  @media (max-width:720px){ section{ padding:56px 0; } .wrap{ padding:0 20px; } }
+
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace; font-size:12.5px; letter-spacing:0.14em; text-transform:uppercase;
+    color:var(--cyan); display:flex; align-items:center; gap:10px; margin-bottom:18px;
+  }
+  .eyebrow::before{ content:""; width:7px;height:7px;border-radius:50%; background:var(--cyan); box-shadow:0 0 0 4px var(--cyan-dim); }
+  .eyebrow.pink{ color:var(--coral); }
+  .eyebrow.pink::before{ background:var(--coral); box-shadow:0 0 0 4px var(--coral-dim); }
+
+  /* ---------- top bar ---------- */
+  .topbar{ position:sticky; top:0; z-index:40; background:rgba(14,13,18,0.82); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  .topbar-inner{ max-width:1160px; margin:0 auto; padding:16px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .brand{ display:flex; align-items:center; gap:10px; font-family:'JetBrains Mono',monospace; font-size:13px; letter-spacing:0.04em; color:var(--paper-dim); text-decoration:none; }
+  .brand b{ color:var(--paper); font-weight:700; }
+  .brand .dot{ width:8px; height:8px; border-radius:2px; background:var(--coral); transform:rotate(45deg); flex-shrink:0; }
+  .navlinks{ display:flex; gap:26px; font-size:13.5px; }
+  .navlinks a{ text-decoration:none; color:var(--paper-dim); padding:4px 0; transition:color .2s ease; }
+  .navlinks a:hover{ color:var(--paper); }
+  .navlinks a:focus-visible, .topbar a:focus-visible, .brand:focus-visible{ outline:2px solid var(--cyan); outline-offset:4px; border-radius:4px; }
+  @media (max-width:760px){ .navlinks{ display:none; } }
+
+  /* ================= HERO ================= */
+  .hero{ padding-top:72px; padding-bottom:64px; display:grid; grid-template-columns:1.05fr 0.95fr; gap:56px; align-items:center; }
+  @media (max-width:900px){ .hero{ grid-template-columns:1fr; padding-top:44px; } }
+  .hero-tag{ font-family:'JetBrains Mono',monospace; font-size:12.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--paper-faint); margin-bottom:22px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .hero-tag .pill{ border:1px solid var(--line); border-radius:999px; padding:4px 12px; color:var(--paper-dim); }
+  .hero h1{ font-size:clamp(38px, 5vw, 62px); line-height:1.0; color:var(--paper); }
+  .hero h1 em{ font-style:normal; background:linear-gradient(92deg,var(--coral),var(--gold) 55%,var(--cyan)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero p.lede{ margin-top:22px; font-size:18px; color:var(--paper-dim); max-width:52ch; }
+  .hero-cta{ margin-top:32px; display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+  .btn{ font-family:'JetBrains Mono',monospace; font-size:13.5px; letter-spacing:0.02em; padding:14px 22px; border-radius:999px; border:1px solid transparent; cursor:pointer; display:inline-flex; align-items:center; gap:8px; text-decoration:none; transition:transform .18s ease, box-shadow .18s ease, background .18s ease; }
+  .btn:focus-visible{ outline:2px solid var(--cyan); outline-offset:3px; }
+  .btn-primary{ background:var(--coral); color:var(--ink); font-weight:700; }
+  .btn-primary:hover{ transform:translateY(-2px); box-shadow:0 10px 26px -8px rgba(255,77,141,0.55); }
+  .btn-ghost{ background:transparent; color:var(--paper); border-color:var(--line); }
+  .btn-ghost:hover{ border-color:var(--paper-dim); transform:translateY(-2px); }
+
+  /* signature: noise -> image scrubber (still the hook, kept purely explanatory) */
+  .scrubber-card{ background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:20px; box-shadow:0 30px 70px -30px rgba(0,0,0,0.6); }
+  .scrubber-head{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px; }
+  .scrubber-head .label{ font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:0.08em; color:var(--paper-faint); text-transform:uppercase; }
+  .scrubber-head .step-readout{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--cyan); }
+  .canvas-shell{ position:relative; border-radius:var(--radius-sm); overflow:hidden; border:1px solid var(--line); background:#000; aspect-ratio:1/1; }
+  #diffuseCanvas{ width:100%; height:100%; display:block; }
+  .canvas-shell .watermark{ position:absolute; bottom:10px; left:10px; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:rgba(245,241,234,0.55); letter-spacing:0.06em; pointer-events:none; }
+  .scrub-row{ margin-top:16px; display:flex; align-items:center; gap:14px; }
+  input[type="range"]{ -webkit-appearance:none; appearance:none; flex:1; height:6px; border-radius:99px; background:linear-gradient(90deg, var(--cyan), var(--coral)); outline:none; cursor:pointer; }
+  input[type="range"]::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; width:20px; height:20px; border-radius:50%; background:var(--paper); border:3px solid var(--ink); cursor:pointer; box-shadow:0 0 0 2px var(--paper); }
+  input[type="range"]::-moz-range-thumb{ width:20px; height:20px; border-radius:50%; background:var(--paper); border:3px solid var(--ink); cursor:pointer; }
+  .play-btn{ width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--paper); display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; transition:background .15s ease, border-color .15s ease; }
+  .play-btn:hover{ border-color:var(--paper-dim); }
+  .play-btn:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+  .scrub-caption{ margin-top:12px; font-size:13.5px; color:var(--paper-dim); min-height:38px; }
+  .scrub-caption b{ color:var(--paper); font-weight:600; }
+  .prompt-select{ margin-top:14px; display:flex; gap:8px; flex-wrap:wrap; }
+  .prompt-select button{ font-family:'JetBrains Mono',monospace; font-size:11.5px; padding:7px 12px; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--paper-dim); cursor:pointer; transition:all .15s ease; }
+  .prompt-select button.active{ background:var(--coral); color:var(--ink); border-color:var(--coral); font-weight:700; }
+  .prompt-select button:hover:not(.active){ border-color:var(--paper-dim); color:var(--paper); }
+
+  /* ================= SECTION HEADERS ================= */
+  .sec-head{ max-width:660px; margin-bottom:48px; }
+  .sec-head h2{ font-size:clamp(28px,3.4vw,42px); }
+  .sec-head p{ margin-top:14px; font-size:16.5px; color:var(--paper-dim); }
+  hr.rule{ border:none; border-top:1px solid var(--line); margin:0; }
+
+  /* ================= CONCEPT CARDS ================= */
+  .concept-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+  @media (max-width:980px){ .concept-grid{ grid-template-columns:repeat(2,1fr); } }
+  @media (max-width:560px){ .concept-grid{ grid-template-columns:1fr; } }
+  .concept-card{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:26px 22px;
+    display:flex; flex-direction:column; gap:14px; cursor:default;
+    transition:transform .25s cubic-bezier(.2,.8,.2,1), border-color .25s ease;
+  }
+  .concept-card:hover{ transform:translateY(-6px); border-color:rgba(255,255,255,0.22); }
+  .concept-card .glyph{ width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:var(--surface); border:1px solid var(--line); font-size:20px; }
+  .concept-card h4{ font-size:18px; }
+  .concept-card p{ font-size:13.8px; color:var(--paper-dim); margin:0; }
+  .concept-card .why{ margin-top:auto; padding-top:12px; border-top:1px dashed var(--line); font-size:12.5px; color:var(--cyan); font-family:'JetBrains Mono',monospace; line-height:1.5; }
+  .concept-card.wide{ grid-column:1 / -1; }
+  @media (max-width:980px){ .concept-card.wide{ grid-column:1 / -1; } }
+
+  /* ================= JOURNEY (the four ideas in order) ================= */
+  .journey{ display:flex; flex-direction:column; gap:0; }
+  .journey-item{ display:grid; grid-template-columns:64px 1fr; gap:24px; padding:34px 0; border-top:1px solid var(--line); align-items:start; }
+  .journey-item:last-child{ border-bottom:1px solid var(--line); }
+  @media (max-width:720px){ .journey-item{ grid-template-columns:1fr; gap:10px; } }
+  .journey-num{ font-family:'Space Grotesk',sans-serif; font-size:34px; color:var(--line); font-weight:700; line-height:1; }
+  .journey-body h3{ font-size:21px; margin-bottom:8px; color:var(--paper); }
+  .journey-body p{ color:var(--paper-dim); font-size:15px; max-width:66ch; }
+
+  /* ================= ACTIVITY CARDS (hands on) ================= */
+  .activity-card{ background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:32px; margin-bottom:24px; }
+  .activity-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+  .activity-head h3{ font-size:24px; }
+  .activity-badge{ font-family:'JetBrains Mono',monospace; font-size:11.5px; padding:6px 13px; border-radius:999px; border:1px solid var(--line); color:var(--paper-dim); white-space:nowrap; }
+  .activity-badge.time{ color:var(--gold); border-color:rgba(255,194,77,0.35); }
+  .activity-desc{ color:var(--paper-dim); font-size:15px; max-width:74ch; margin-bottom:22px; }
+
+  .step-list{ counter-reset:step; display:flex; flex-direction:column; gap:0; }
+  .step-row{ display:grid; grid-template-columns:40px 1fr; gap:18px; padding:20px 0; border-top:1px solid var(--line); }
+  .step-row:first-child{ border-top:none; }
+  .step-badge{ counter-increment:step; width:32px; height:32px; border-radius:50%; background:var(--surface); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--cyan); }
+  .step-badge::before{ content:counter(step); }
+  .step-row h4{ font-size:16px; margin-bottom:8px; }
+  .step-row .step-desc{ color:var(--paper-dim); font-size:14px; margin-bottom:10px; }
+
+  pre.code{ background:var(--ink); border:1px solid var(--line); border-radius:var(--radius-sm); padding:16px 18px; overflow-x:auto; font-family:'JetBrains Mono',monospace; font-size:12.8px; line-height:1.7; color:#DCEBFF; position:relative; }
+  pre.code .comment{ color:var(--paper-faint); }
+  pre.code .str{ color:var(--gold); }
+  pre.code .fn{ color:var(--cyan); }
+  pre.code .kw{ color:var(--coral); }
+  .code-label{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--paper-faint); margin-bottom:6px; text-transform:uppercase; letter-spacing:.05em; }
+
+  .note-box{ margin-top:14px; padding:14px 16px; border-radius:var(--radius-sm); font-size:13px; line-height:1.6; }
+  .note-box.honest{ background:rgba(255,194,77,0.08); border:1px solid rgba(255,194,77,0.3); color:var(--paper-dim); }
+  .note-box.honest b{ color:var(--gold); }
+  .note-box.tip{ background:var(--cyan-dim); border:1px solid rgba(77,232,255,0.3); color:var(--paper-dim); }
+  .note-box.tip b{ color:var(--cyan); }
+  .note-box.warn{ background:var(--coral-dim); border:1px solid rgba(255,77,141,0.35); color:var(--paper-dim); }
+  .note-box.warn b{ color:var(--coral); }
+
+  .colab-cta{ display:flex; align-items:center; gap:12px; margin:18px 0 4px; flex-wrap:wrap; }
+  .colab-btn{ display:inline-flex; align-items:center; gap:8px; background:#F9AB00; color:#1a1a1a; font-weight:700; font-family:'JetBrains Mono',monospace; font-size:13px; padding:10px 18px; border-radius:8px; text-decoration:none; transition:transform .15s ease; }
+  .colab-btn:hover{ transform:translateY(-2px); }
+  .colab-btn:focus-visible{ outline:2px solid var(--cyan); outline-offset:3px; }
+
+  /* prompt weighting playground */
+  .weight-demo{ display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:6px; }
+  @media (max-width:720px){ .weight-demo{ grid-template-columns:1fr; } }
+  .weight-box{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius-sm); padding:18px; }
+  .weight-box .wb-label{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--paper-faint); text-transform:uppercase; letter-spacing:.05em; margin-bottom:10px; }
+  .weight-box .wb-prompt{ font-family:'JetBrains Mono',monospace; font-size:13.5px; color:var(--paper); background:var(--ink); padding:10px 12px; border-radius:8px; border:1px solid var(--line); }
+  .weight-box .wb-prompt .w{ color:var(--gold); font-weight:700; }
+  .weight-slider-row{ margin-top:14px; }
+  .weight-slider-row input[type=range]{ background:linear-gradient(90deg,var(--surface),var(--coral)); }
+  .weight-readout{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--coral); margin-top:8px; text-align:right; }
+
+  /* submission box for chatgpt activity */
+  .submit-card{ background:var(--card); border:1px dashed var(--line); border-radius:var(--radius-sm); padding:22px; margin-top:20px; }
+  .submit-card h4{ font-size:15px; margin-bottom:6px; }
+  .submit-card p{ font-size:13px; color:var(--paper-faint); margin:0 0 16px; }
+
+  .submit-field{ margin-top:16px; }
+  .submit-field label{ display:block; font-size:12.5px; color:var(--paper-dim); margin-bottom:8px; font-family:'JetBrains Mono',monospace; }
+  .submit-field textarea{
+    width:100%; background:var(--ink); border:1px solid var(--line); border-radius:8px; color:var(--paper);
+    font-family:'Inter',sans-serif; font-size:14px; padding:12px 14px; resize:vertical; min-height:70px;
+  }
+  .submit-field textarea:focus{ outline:2px solid var(--cyan); outline-offset:1px; border-color:transparent; }
+  .submit-btn{ margin-top:16px; background:var(--cyan); color:var(--ink); border:none; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:13px; padding:12px 22px; border-radius:999px; cursor:pointer; transition:transform .15s ease; }
+  .submit-btn:hover{ transform:translateY(-2px); }
+  .submit-btn:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
+  .submit-status{ margin-top:12px; font-size:13px; color:var(--cyan); display:none; align-items:center; gap:8px; }
+  .submit-status.show{ display:flex; }
+
+  /* ================= DEBRIEF ================= */
+  .debrief{ border-radius:var(--radius); padding:52px; text-align:center; position:relative; overflow:hidden;
+    background:radial-gradient(circle at 30% 20%, rgba(255,77,141,0.16), transparent 60%),
+               radial-gradient(circle at 75% 80%, rgba(77,232,255,0.14), transparent 55%), var(--surface-2);
+    border:1px solid var(--line); }
+  .debrief .eyebrow{ justify-content:center; }
+  .debrief p{ max-width:66ch; margin:18px auto 0; font-size:17px; color:var(--paper-dim); }
+  .debrief .highlight{ color:var(--paper); font-weight:600; }
+
+  footer{ border-top:1px solid var(--line); padding:40px 0; }
+  .footer-inner{ display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; }
+  .footer-inner .brand{ font-size:12.5px; }
+  .footer-inner .credit{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--paper-faint); }
+
+  .fade-up{ opacity:0; transform:translateY(22px); transition:opacity .7s ease, transform .7s ease; }
+  .fade-up.in{ opacity:1; transform:translateY(0); }
+
+  ::-webkit-scrollbar{ height:8px; width:8px; }
+  ::-webkit-scrollbar-thumb{ background:var(--line); border-radius:99px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a href="#top" class="brand" aria-label="AI Artists home">
+      <span class="dot"></span>
+      <span><b>AI ARTISTS</b> · how AI creates images</span>
+    </a>
+    <nav class="navlinks">
+      <a href="#watch">Watch it born</a>
+      <a href="#concepts">Concepts</a>
+      <a href="#activity1">Try it yourself</a>
+      <a href="#activity2">LoRA in Colab</a>
+    </nav>
+  </div>
+</div>
+
+<div id="top"></div>
+
+<!-- ================= HERO ================= -->
+<section class="hero wrap">
+  <div>
+    <div class="hero-tag">
+      <span class="pill">AI Artists</span>
+      <span class="pill mono">how image AI actually works</span>
+    </div>
+    <h1>Watch a picture<br><em>get born</em> from noise.</h1>
+    <p class="lede">Every AI image tool — Midjourney, ChatGPT, Stable Diffusion — starts from the same place: static. Drag the slider and watch it resolve into a picture before you read a single definition.</p>
+    <div class="hero-cta">
+      <a href="#watch" class="btn btn-primary">Play with it ↓</a>
+      <a href="#concepts" class="btn btn-ghost">Jump to the words</a>
+    </div>
+  </div>
+
+  <div class="scrubber-card">
+    <div class="scrubber-head">
+      <span class="label">Live diffusion — drag me</span>
+      <span class="step-readout mono" id="stepReadout">step 00 / 40</span>
+    </div>
+    <div class="canvas-shell">
+      <canvas id="diffuseCanvas" width="440" height="440" role="img" aria-label="Diffusion process visualizer, drag the slider below to reveal how the image forms from noise"></canvas>
+      <div class="watermark">generated_image.png</div>
+    </div>
+    <div class="scrub-row">
+      <button class="play-btn" id="playBtn" aria-label="Play the diffusion process automatically">
+        <svg id="playIcon" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 1L13 7L2 13V1Z" fill="currentColor"/></svg>
+        <svg id="pauseIcon" width="14" height="14" viewBox="0 0 14 14" fill="none" style="display:none"><rect x="2" y="1" width="4" height="12" fill="currentColor"/><rect x="8" y="1" width="4" height="12" fill="currentColor"/></svg>
+      </button>
+      <input type="range" id="stepSlider" min="0" max="40" value="0" step="1" aria-label="Diffusion step, 0 is pure noise, 40 is finished image">
+    </div>
+    <div class="scrub-caption" id="scrubCaption"><b>Step 0 —</b> pure random noise. No structure at all yet.</div>
+    <div class="prompt-select" id="promptSelect">
+      <button class="active" data-shape="sun">☀ skyline</button>
+      <button data-shape="cat">◔ cat portrait</button>
+      <button data-shape="flower">✿ flower</button>
+    </div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<!-- ================= WATCH / WHAT YOU JUST SAW ================= -->
+<section class="wrap" id="watch">
+  <div class="sec-head fade-up">
+    <span class="eyebrow">What you just watched</span>
+    <h2>Look before you learn the name for it</h2>
+    <p>Before any definitions — describe it in your own words. Then compare your answer to the real term.</p>
+  </div>
+  <div class="journey fade-up">
+    <div class="journey-item">
+      <div class="journey-num">01</div>
+      <div class="journey-body">
+        <h3>At step 0, does it look like anything?</h3>
+        <p>No. It's random static — every pixel is essentially a coin flip. There's no "skyline" or "cat" hiding in there yet, just noise.</p>
+      </div>
+    </div>
+    <div class="journey-item">
+      <div class="journey-num">02</div>
+      <div class="journey-body">
+        <h3>Where does it first become recognizable?</h3>
+        <p>Somewhere in the middle steps, broad shapes lock in — you can suddenly tell "that's a building" or "that's an ear" even though details are still rough.</p>
+      </div>
+    </div>
+    <div class="journey-item">
+      <div class="journey-num">03</div>
+      <div class="journey-body">
+        <h3>Does it change more early or late?</h3>
+        <p>Early steps make huge visual jumps. Late steps barely change the picture — by then the model is just polishing texture and edges, not deciding what the image is.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CONCEPTS ================= -->
+<section class="wrap" id="concepts">
+  <div class="sec-head fade-up">
+    <span class="eyebrow pink">Now the vocabulary</span>
+    <h2>Four words for what just happened</h2>
+    <p>Hover each card. The bottom line answers "why does this actually matter," not just the dictionary definition.</p>
+  </div>
+  <div class="concept-grid fade-up">
+    <div class="concept-card">
+      <div class="glyph">🌀</div>
+      <h4>Diffusion Model</h4>
+      <p>Trained to reverse noise being added to a real image, step by step. Generating an image runs that process backward — starting from pure noise and removing a little noise at each step until a coherent image is left.</p>
+      <div class="why">WHY IT MATTERS → this is exactly what you just watched in the slider above.</div>
+    </div>
+    <div class="concept-card">
+      <div class="glyph">🗜️</div>
+      <h4>Latent Space</h4>
+      <p>A compressed numerical representation of an image — far smaller than the full pixel grid — that the model actually denoises in, only converting back to full-resolution pixels at the very end.</p>
+      <div class="why">WHY IT MATTERS → this compression is most of why modern image generation is fast enough to run on a phone or a free Colab GPU, not just a data center.</div>
+    </div>
+    <div class="concept-card">
+      <div class="glyph">🔁</div>
+      <h4>VAE</h4>
+      <p>Short for Variational Autoencoder — the component that compresses a full image into latent space, and decompresses it back into pixels. It sits on either end of the diffusion process.</p>
+      <div class="why">WHY IT MATTERS → the VAE is the translator between "numbers the model works with" and "the picture you actually see."</div>
+    </div>
+    <div class="concept-card">
+      <div class="glyph">⚖️</div>
+      <h4>Prompt Weighting</h4>
+      <p>Syntax that lets you emphasize or de-emphasize specific words in a prompt — pushing generation harder toward, or further away from, a concept, without rewriting the whole thing.</p>
+      <div class="why">WHY IT MATTERS → it's the dial between "loosely inspired by" and "unmistakably this."</div>
+    </div>
+  </div>
+
+  <!-- interactive prompt weighting mini-demo -->
+  <div class="concept-card wide fade-up" style="margin-top:16px;">
+    <div class="glyph">🎚️</div>
+    <h4>Try prompt weighting right now</h4>
+    <p style="max-width:70ch;">Drag the slider — this is the exact syntax you'll use in the Colab activity below. Higher weight pushes generation harder toward that word; lower weight barely nudges it.</p>
+    <div class="weight-demo">
+      <div class="weight-box">
+        <div class="wb-label">Your prompt</div>
+        <div class="wb-prompt" id="weightPromptDisplay">a city skyline, (<span class="w" id="weightWordDisplay">cyberpunk neon</span>:<span class="w" id="weightNumDisplay">1.0</span>)</div>
+      </div>
+      <div class="weight-box">
+        <div class="wb-label">What it means</div>
+        <div id="weightMeaning" style="font-size:13.5px; color:var(--paper-dim); line-height:1.6;">Neutral — the model treats "cyberpunk neon" like any other word in the prompt.</div>
+      </div>
+    </div>
+    <div class="weight-slider-row">
+      <input type="range" id="weightSlider" min="0.2" max="1.8" step="0.1" value="1.0" aria-label="Prompt weight for cyberpunk neon">
+    </div>
+    <div class="weight-readout" id="weightReadout">weight: 1.0 — neutral</div>
+  </div>
+</section>
+
+<hr class="rule">
+
+<!-- ================= ACTIVITY 1: TRY IT YOURSELF (ChatGPT) ================= -->
+<section class="wrap" id="activity1">
+  <div class="sec-head fade-up">
+    <span class="eyebrow">Hands-on · activity 1</span>
+    <h2>Try it yourself with ChatGPT</h2>
+    <p>Generate real images using prompt weighting, then bring them back here to show your tutor.</p>
+  </div>
+
+  <div class="activity-card fade-up">
+    <div class="activity-head">
+      <h3>Generate with prompt weighting</h3>
+      <span class="activity-badge">No install needed</span>
+    </div>
+    <p class="activity-desc">Use ChatGPT (or any AI image tool you have access to) to generate the <em>same</em> image idea twice — once with a concept emphasized, once with it barely mentioned. You're testing whether you can actually control the output, not just describe it.</p>
+
+    <div class="step-list">
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Pick one subject and one style word</h4>
+          <div class="step-desc">Example: subject = "a treehouse", style word = "steampunk". Keep it simple so the difference is easy to see.</div>
+        </div>
+      </div>
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Generate a low-weight version</h4>
+          <div class="step-desc">Ask for the subject and only lightly mention the style — or don't emphasize it at all. Example prompt: <span class="mono" style="color:var(--paper-dim)">"a treehouse in a forest, slightly steampunk"</span></div>
+        </div>
+      </div>
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Generate a high-weight version</h4>
+          <div class="step-desc">Same subject, but push hard on the style word. Example prompt: <span class="mono" style="color:var(--paper-dim)">"a treehouse in a forest, extremely steampunk, heavy on gears and brass and pipes"</span></div>
+        </div>
+      </div>
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Compare the two images</h4>
+          <div class="step-desc">Look at what actually changed. Did the subject stay recognizable? Did the style take over the whole image, or just add small details?</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note-box tip"><b>Tip —</b> If your tool supports explicit weighting syntax like <span class="mono">(steampunk:1.4)</span>, try that directly instead of just adding more adjectives. Compare whether the syntax or the wording changes the result more.</div>
+
+    <div class="submit-card">
+      <h4>Show your tutor</h4>
+      <p>Keep both images open on your laptop and write one or two sentences on what changed between them — then call your tutor over to look at them with you.</p>
+      <div class="submit-field">
+        <label for="observationText">What changed between the two images?</label>
+        <textarea id="observationText" placeholder="e.g. the treehouse stayed the same shape, but the high-weight version added brass pipes and gears all over it, and the color palette shifted to copper tones..."></textarea>
+      </div>
+      <button class="submit-btn" id="submitObservation" disabled>Show tutor</button>
+      <div class="submit-status" id="submitStatus">✓ Saved — call your tutor over to take a look</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ACTIVITY 2: LoRA in Colab ================= -->
+<section class="wrap" id="activity2">
+  <div class="sec-head fade-up">
+    <span class="eyebrow pink">Hands-on · activity 2</span>
+    <h2>See a real LoRA change a real model</h2>
+    <p>Runs on a free Google Colab GPU. Total time including model download: about 1–2 minutes.</p>
+  </div>
+
+  <div class="activity-card fade-up">
+    <div class="activity-head">
+      <h3>Base model vs. base model + LoRA</h3>
+      <span class="activity-badge time">~1–2 min on Colab</span>
+    </div>
+    <p class="activity-desc">A LoRA is a small patch file that changes how a model generates, without retraining the whole thing. The fastest way to actually <em>see</em> that is to generate the exact same prompt twice — once with the base model alone, once with a LoRA loaded on top — and compare.</p>
+
+    <div class="note-box honest"><b>Being upfront —</b> a full LoRA training run (teaching a model a brand-new style from your own images) realistically takes anywhere from several minutes to a few hours, even on a fast GPU — not 1–2 minutes. What <em>does</em> fit in 1–2 minutes is this: loading a real, already-trained LoRA and watching it change a real model's output live. That's what these steps do, and it's the same underlying mechanism as full training, just skipping the "wait for it to learn" part.</div>
+
+    <div class="colab-cta">
+      <a class="colab-btn" href="https://colab.research.google.com/" target="_blank" rel="noopener">
+        <span>▶</span> Open Google Colab
+      </a>
+      <span style="font-size:12.5px; color:var(--paper-faint);">New notebook → Runtime → Change runtime type → T4 GPU → Save</span>
+    </div>
+
+    <div class="note-box warn"><b>Set the runtime before you touch any code —</b> Colab starts every new notebook on CPU-only, and this whole demo needs a GPU. In the menu bar: <b>Runtime → Change runtime type → Hardware accelerator → T4 GPU → Save.</b> If you skip this, Cell 2 will fail with <span class="mono">AssertionError: Torch not compiled with CUDA enabled</span>. If T4 isn't available, Colab may be out of free GPU quota — wait a bit and try again.</div>
+
+    <div class="step-list">
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Install the libraries</h4>
+          <div class="step-desc">Paste into the first cell and run it. This takes most of the 1–2 minutes — everything after this is fast. Installing <span class="mono" style="color:var(--paper-dim)">torchao</span> and <span class="mono" style="color:var(--paper-dim)">peft</span> here up front avoids a version-mismatch error later on.</div>
+          <div class="code-label">Cell 1</div>
+          <pre class="code">!pip install -q diffusers transformers accelerate
+!pip install -q -U torchao peft</pre>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Restart the session</h4>
+          <div class="step-desc"><b style="color:var(--paper);">This step matters.</b> Colab's default environment ships with an older <span class="mono" style="color:var(--paper-dim)">torchao</span> that's incompatible with the LoRA loader — upgrading it in Cell 1 isn't enough on its own, because the already-running Python session won't pick up the new version. Use <b>Runtime → Restart session</b>, then continue to the next cell. (You do <em>not</em> need to re-run Cell 1 after restarting — the packages stay installed.)</div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Load the base model — SDXL-Turbo</h4>
+          <div class="step-desc">This is a real, fast image model designed to generate in as little as 1 step, which is what makes this fit in a couple of minutes on a free GPU.</div>
+          <div class="code-label">Cell 2</div>
+          <pre class="code"><span class="kw">from</span> diffusers <span class="kw">import</span> AutoPipelineForText2Image
+<span class="kw">import</span> torch
+
+pipe = AutoPipelineForText2Image.<span class="fn">from_pretrained</span>(
+    <span class="str">"stabilityai/sdxl-turbo"</span>,
+    torch_dtype=torch.float16,
+    variant=<span class="str">"fp16"</span>
+)
+pipe = pipe.<span class="fn">to</span>(<span class="str">"cuda"</span>)</pre>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Generate with the base model — no LoRA yet</h4>
+          <div class="step-desc">This is your "before" image. Note the prompt — you'll reuse the exact same variable in every step from here on, so don't skip this cell even if you're impatient to see the LoRA.</div>
+          <div class="code-label">Cell 3</div>
+          <pre class="code">prompt = <span class="str">"a photo of a mountain lake at sunset, highly detailed"</span>
+
+image_before = pipe(
+    prompt=prompt,
+    num_inference_steps=<span class="fn">2</span>,
+    guidance_scale=<span class="fn">0.0</span>
+).images[<span class="fn">0</span>]
+
+image_before</pre>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Load a real LoRA on top of the same model</h4>
+          <div class="step-desc">This LoRA was fine-tuned by another creator on top of the exact same SDXL-Turbo base you just loaded — this is the "one shared base model, many small patches" pattern in action.</div>
+          <div class="code-label">Cell 4</div>
+          <pre class="code">pipe.<span class="fn">load_lora_weights</span>(<span class="str">"radames/sdxl-turbo-DPO-LoRA"</span>, adapter_name=<span class="str">"demo-lora"</span>)
+pipe.<span class="fn">set_adapters</span>([<span class="str">"demo-lora"</span>], adapter_weights=[<span class="fn">1.0</span>])</pre>
+          <div class="note-box tip" style="margin-top:10px;"><b>Warnings are fine —</b> you may see messages like <span class="mono">No LoRA keys associated to CLIPTextModelWithProjection found...</span> This is just diffusers telling you the LoRA only touches the image-generating part of the model, not the text encoders. It's expected, not an error — keep going.</div>
+        </div>
+      </div>
+
+      <div class="step-row">
+        <div class="step-badge"></div>
+        <div>
+          <h4>Generate the exact same prompt again</h4>
+          <div class="step-desc">Same prompt, same model, only difference is the LoRA. Compare <span class="mono" style="color:var(--paper-dim)">image_before</span> and <span class="mono" style="color:var(--paper-dim)">image_after</span> side by side.</div>
+          <div class="code-label">Cell 5</div>
+          <pre class="code">image_after = pipe(
+    prompt=prompt,
+    num_inference_steps=<span class="fn">2</span>,
+    guidance_scale=<span class="fn">0.0</span>
+).images[<span class="fn">0</span>]
+
+image_after</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="note-box warn"><b>If you see <span class="mono">NameError: name 'prompt' is not defined</span> —</b> this means Cell 3 never actually ran in your current session (usually because you restarted the runtime after the torchao fix, which wipes all variables). Just scroll up and re-run Cell 3 before running Cell 5 again — everything from Cell 3 onward needs to run together in one continuous session, without restarting in between.</div>
+
+    <div class="note-box tip"><b>What to look for —</b> the subject didn't change (still a mountain lake at sunset) but the LoRA nudges color, lighting, and overall feel. That's the whole idea of a LoRA: a small, swappable patch on top of one shared base model, not a new model from scratch.</div>
+
+    <div class="submit-card">
+      <h4>Show your tutor</h4>
+      <p>Keep your <span class="mono">image_before</span> and <span class="mono">image_after</span> outputs open in Colab on your laptop, write one sentence on what the LoRA changed, then call your tutor over to look at them with you.</p>
+      <div class="submit-field">
+        <label for="observationText2">What did the LoRA actually change?</label>
+        <textarea id="observationText2" placeholder="e.g. the lake and mountains stayed in the same place, but colors got warmer and more saturated, and the lighting looked more dramatic..."></textarea>
+      </div>
+      <button class="submit-btn" id="submitObservation2" disabled>Show tutor</button>
+      <div class="submit-status" id="submitStatus2">✓ Saved — call your tutor over to take a look</div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DEBRIEF ================= -->
+<section class="wrap">
+  <div class="debrief fade-up">
+    <span class="eyebrow" style="justify-content:center;">Before you go</span>
+    <h2>The pattern behind every AI art tool you've used</h2>
+    <p>Every major image-generation product ships <span class="highlight">thousands of these small, targeted LoRA patches</span> — style packs, character consistency, brand guidelines — layered on top of <span class="highlight">one shared base model</span>. You just watched that pattern happen live, on the exact model these products are built from.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div class="brand"><span class="dot"></span> AI ARTISTS · how AI creates images</div>
+    <div class="credit mono">Concepts: diffusion models · latent space · VAE · prompt weighting</div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- reveal-on-scroll ---------------- */
+  var faders = document.querySelectorAll('.fade-up');
+  if('IntersectionObserver' in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, {threshold:0.12});
+    faders.forEach(function(f){ io.observe(f); });
+  } else {
+    faders.forEach(function(f){ f.classList.add('in'); });
+  }
+
+  /* ================= HERO DIFFUSION CANVAS ================= */
+  var canvas = document.getElementById('diffuseCanvas');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+  var GRID = 44;
+  var cell = W / GRID;
+  var MAX_STEP = 40;
+
+  function rand(seed){
+    var x = Math.sin(seed * 999.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  var shapes = {
+    sun: function(gx, gy){
+      var groundY = GRID*0.78;
+      var buildings = [
+        {x:0.10,w:0.10,h:0.30},{x:0.22,w:0.07,h:0.46},{x:0.31,w:0.11,h:0.24},
+        {x:0.44,w:0.08,h:0.55},{x:0.54,w:0.06,h:0.34},{x:0.62,w:0.12,h:0.40},
+        {x:0.76,w:0.08,h:0.28},{x:0.86,w:0.09,h:0.48}
+      ];
+      var nx = gx/GRID, ny = gy/GRID;
+      if(ny > groundY/GRID) return {r:0.10,g:0.09,b:0.14};
+      for(var i=0;i<buildings.length;i++){
+        var b = buildings[i];
+        if(nx>=b.x && nx<=b.x+b.w && ny >= (groundY/GRID - b.h)){
+          return {r:0.08,g:0.06,b:0.12};
+        }
+      }
+      var t = ny;
+      return {r:1.0-t*0.3, g:0.35+t*0.25, b:0.55+t*0.35};
+    },
+    cat: function(gx,gy){
+      var nx=gx/GRID-0.5, ny=gy/GRID-0.5;
+      var d = Math.sqrt(nx*nx+ny*ny*1.15);
+      if(ny< -0.28){
+        if((nx>-0.32&&nx<-0.08&&ny>-0.5+((nx+0.32)*0.9)) || (nx<0.32&&nx>0.08&&ny>-0.5+((0.32-nx)*0.9))){
+          return {r:0.86,g:0.55,b:0.42};
+        }
+      }
+      if(d<0.34){
+        if(Math.abs(ny+0.02)<0.05 && (Math.abs(nx+0.12)<0.05 || Math.abs(nx-0.12)<0.05)){
+          return {r:0.15,g:0.75,b:0.85};
+        }
+        return {r:0.95,g:0.68,b:0.45};
+      }
+      return {r:0.09,g:0.08,b:0.14};
+    },
+    flower: function(gx,gy){
+      var nx=gx/GRID-0.5, ny=gy/GRID-0.5;
+      var ang = Math.atan2(ny,nx);
+      var d = Math.sqrt(nx*nx+ny*ny);
+      var petal = Math.abs(Math.sin(ang*5))*0.22+0.10;
+      if(d<0.08){ return {r:1.0,g:0.76,b:0.30}; }
+      if(d<petal){ return {r:1.0,g:0.30+0.3*Math.sin(ang*5),b:0.55}; }
+      return {r:0.09,g:0.12,b:0.10};
+    }
+  };
+  var currentShape = 'sun';
+
+  function drawStep(step){
+    var img = ctx.createImageData(W,H);
+    var noiseAmount = 1 - (step/MAX_STEP);
+    var eased = Math.pow(noiseAmount, 1.15);
+
+    for(var gy=0; gy<GRID; gy++){
+      for(var gx=0; gx<GRID; gx++){
+        var target = shapes[currentShape](gx,gy);
+        var seed = gy*GRID+gx + step*7.31;
+        var n1 = rand(seed);
+        var n2 = rand(seed*1.7+3.1);
+        var n3 = rand(seed*2.3+7.9);
+
+        var r = target.r*(1-eased) + n1*eased;
+        var g = target.g*(1-eased) + n2*eased;
+        var b = target.b*(1-eased) + n3*eased;
+
+        var px0 = Math.floor(gx*cell), py0 = Math.floor(gy*cell);
+        var px1 = Math.floor((gx+1)*cell), py1 = Math.floor((gy+1)*cell);
+        for(var y=py0; y<py1; y++){
+          for(var x=px0; x<px1; x++){
+            var idx = (y*W+x)*4;
+            img.data[idx]   = Math.max(0,Math.min(255, r*255));
+            img.data[idx+1] = Math.max(0,Math.min(255, g*255));
+            img.data[idx+2] = Math.max(0,Math.min(255, b*255));
+            img.data[idx+3] = 255;
+          }
+        }
+      }
+    }
+    ctx.putImageData(img,0,0);
+  }
+
+  var captions = [
+    [0,3,"pure random noise. No structure at all yet."],
+    [4,9,"faint low-frequency blobs emerging — coarse shape, no detail."],
+    [10,19,"broad structure locks in. This is usually where it \"clicks\" as something specific."],
+    [20,29,"fine structure sharpens — edges, silhouettes, and color blocking settle."],
+    [30,39,"mostly texture and small correction now — the big decisions are already made."],
+    [40,40,"final image. Denoising is complete."]
+  ];
+  function captionFor(step){
+    for(var i=0;i<captions.length;i++){
+      if(step>=captions[i][0] && step<=captions[i][1]) return captions[i][2];
+    }
+    return "";
+  }
+
+  var slider = document.getElementById('stepSlider');
+  var stepReadout = document.getElementById('stepReadout');
+  var scrubCaption = document.getElementById('scrubCaption');
+
+  function updateUI(step){
+    drawStep(step);
+    stepReadout.textContent = 'step ' + String(step).padStart(2,'0') + ' / 40';
+    scrubCaption.innerHTML = '<b>Step ' + step + ' —</b> ' + captionFor(step);
+  }
+  slider.addEventListener('input', function(){ updateUI(parseInt(slider.value,10)); stopPlay(); });
+  updateUI(0);
+
+  var promptBtns = document.querySelectorAll('#promptSelect button');
+  promptBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      promptBtns.forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      currentShape = btn.getAttribute('data-shape');
+      updateUI(parseInt(slider.value,10));
+    });
+  });
+
+  var playing = false, playTimer = null;
+  var playBtn = document.getElementById('playBtn');
+  var playIcon = document.getElementById('playIcon');
+  var pauseIcon = document.getElementById('pauseIcon');
+  function stopPlay(){
+    playing = false;
+    clearInterval(playTimer);
+    playIcon.style.display = 'block';
+    pauseIcon.style.display = 'none';
+  }
+  function startPlay(){
+    playing = true;
+    playIcon.style.display = 'none';
+    pauseIcon.style.display = 'block';
+    if(parseInt(slider.value,10) >= MAX_STEP){ slider.value = 0; }
+    playTimer = setInterval(function(){
+      var v = parseInt(slider.value,10);
+      if(v >= MAX_STEP){ stopPlay(); return; }
+      v += 1;
+      slider.value = v;
+      updateUI(v);
+    }, 110);
+  }
+  playBtn.addEventListener('click', function(){ playing ? stopPlay() : startPlay(); });
+
+  /* ================= PROMPT WEIGHTING MINI DEMO ================= */
+  var weightSlider = document.getElementById('weightSlider');
+  var weightNumDisplay = document.getElementById('weightNumDisplay');
+  var weightReadout = document.getElementById('weightReadout');
+  var weightMeaning = document.getElementById('weightMeaning');
+
+  function meaningFor(v){
+    if(v <= 0.4) return "Very weak — the model barely registers \"cyberpunk neon\" at all, image may look almost plain.";
+    if(v < 0.9) return "Below neutral — the concept shows up faintly, more like a light suggestion than a strong feature.";
+    if(v <= 1.1) return "Neutral — the model treats \"cyberpunk neon\" like any other word in the prompt.";
+    if(v <= 1.4) return "Pushed hard — expect strong neon color, glow, and cyberpunk detailing to dominate the image.";
+    return "Pushed very hard — the concept can start to overwhelm the rest of the prompt, sometimes distorting the subject.";
+  }
+  function updateWeight(){
+    var v = parseFloat(weightSlider.value).toFixed(1);
+    weightNumDisplay.textContent = v;
+    weightReadout.textContent = 'weight: ' + v + ' — ' + (v==1.0 ? 'neutral' : (v>1.0 ? 'emphasized' : 'de-emphasized'));
+    weightMeaning.textContent = meaningFor(parseFloat(v));
+  }
+  weightSlider.addEventListener('input', updateWeight);
+  updateWeight();
+
+  /* ================= SUBMIT (activity boxes) — images stay on the student's laptop for the tutor ================= */
+  function wireActivity(textId, btnId, statusId){
+    var textarea = document.getElementById(textId);
+    var submitBtn = document.getElementById(btnId);
+    var status = document.getElementById(statusId);
+
+    function checkReady(){
+      submitBtn.disabled = textarea.value.trim().length === 0;
+    }
+
+    textarea.addEventListener('input', checkReady);
+    submitBtn.addEventListener('click', function(){
+      if(submitBtn.disabled) return;
+      status.classList.add('show');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Shown ✓';
+    });
+  }
+
+  wireActivity('observationText','submitObservation','submitStatus');
+  wireActivity('observationText2','submitObservation2','submitStatus2');
+
+})();
+</script>
+</body>
+</html>
